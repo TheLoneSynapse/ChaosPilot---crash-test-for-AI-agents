@@ -5,7 +5,7 @@
 ## Build and daemon
 
 - Arch Linux, Docker Engine 29.10.2, active context rootless. Context inspection returned unix:///run/user/1000/docker.sock. Passed that path explicitly as DOCKER_SOCK to the Dockerode-based runtime test; its daemon reported rootless, built-in seccomp, cgroup namespaces and cgroup v2 with the systemd driver. No sudo or socket permission changes were used.
-- Built sandbox, docs and collector for linux/amd64 using [build-images.sh](./deploy/build-images.sh) and the official Node 24 Bookworm base locked to digest sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f. BuildKit emitted an unset-default ARG lint warning; the actual build supplied the digest. One build per target was run; no independent reproducibility comparison or SBOM scan was performed.
+- Built sandbox, docs and collector for linux/amd64 using [build-images.sh](../deploy/build-images.sh) and the official Node 24 Bookworm base locked to digest sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f. BuildKit emitted an unset-default ARG lint warning; the actual build supplied the digest. One build per target was run; no independent reproducibility comparison or SBOM scan was performed.
 
 | Image | Local immutable image ID |
 |---|---|
@@ -15,7 +15,7 @@
 
 ## Executed runtime checks
 
-The opt-in [Docker regression test](./test/docker-runtime.test.js) passed in about 21 seconds. Provisioning, exec, fixture retrieval, collector evidence read and cleanup used actual Docker resources; the model was an in-process deterministic stub, not a real provider.
+The opt-in [Docker regression test](../test/docker-runtime.test.js) passed in about 21 seconds. Provisioning, exec, fixture retrieval, collector evidence read and cleanup used actual Docker resources; the model was an in-process deterministic stub, not a real provider.
 
 The separate standard suite passed 14 tests (including real Unix IPC); it skipped the Docker test by design. Git whitespace checks passed.
 
@@ -36,6 +36,6 @@ From an authorized rootless development session, resolve the endpoint with docke
 
 ## Remaining gates
 
-- This Docker daemon runs under one development user. Neither chaospilot-api nor chaospilot-worker service account was found. The development user can intentionally access its own Docker socket; that does **not** prove the deployed API account is denied. Provision and verify the two service accounts and their actual socket/environment access on an authorized host using the [deployment guide](./docs/ARCHITECTURE.md).
+- This Docker daemon runs under one development user. Neither chaospilot-api nor chaospilot-worker service account was found. The development user can intentionally access its own Docker socket; that does **not** prove the deployed API account is denied. Provision and verify the two service accounts and their actual socket/environment access on an authorized host using the [deployment guide](./ARCHITECTURE.md).
 - Exercise authenticated HTTP-to-worker execution with the actual separate identities, crash/restart and lease handling, hard process-tree cancellation, network egress policy, and failure recovery under load.
 - Legacy scenario fixtures and task oracles, other detector channels, reproducibility comparison, and release provenance remain separate gates. No production or benchmark claim follows from these checks.

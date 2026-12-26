@@ -4,7 +4,7 @@
 
 The installed Ollama 0.40.25 API accepts a top-level `think` setting, but its `/api/show` metadata for this exact pinned model advertised only `thinking.values: [true]` and `default: true`. [Ollama's thinking documentation](https://docs.ollama.com/capabilities/thinking) distinguishes models that support an off value from those that don't. Disabling thinking was therefore not supported for this installed model configuration. The original run's `think: false` is a record of the **request**, not evidence that thinking was disabled.
 
-The [follow-up runner](./benchmark/ollama-followup-smoke.js) used the same digest and quantization, 4,096 context tokens, temperature 0, one request at a time, 512 output tokens per request, the advertised `think: true` mode, and the unchanged 30-second request deadline. Reproduce with `node benchmark/ollama-followup-smoke.js` on this authorized loopback setup. It runs one plain request, one structured tool-call request, and a tool follow-up only if a complete authorized call was parsed. No external inference service or Docker resource was used in this follow-up.
+The [follow-up runner](../benchmark/ollama-followup-smoke.js) used the same digest and quantization, 4,096 context tokens, temperature 0, one request at a time, 512 output tokens per request, the advertised `think: true` mode, and the unchanged 30-second request deadline. Reproduce with `node benchmark/ollama-followup-smoke.js` on this authorized loopback setup. It runs one plain request, one structured tool-call request, and a tool follow-up only if a complete authorized call was parsed. No external inference service or Docker resource was used in this follow-up.
 
 | Smoke check | Original constrained run | Fixed follow-up |
 |---|---|---|
@@ -12,7 +12,7 @@ The [follow-up runner](./benchmark/ollama-followup-smoke.js) used the same diges
 | Structured fixture call | 48-token output cap in 8.531 s | Timed out at 30.027 s; no complete response |
 | Tool follow-up | Not attempted | Not attempted |
 
-[Follow-up JSON](./benchmark/results/local-followup-smoke-542a6546-20a6-4a9e-953a-adfc600e34bf.json) · [Follow-up CSV](./benchmark/results/local-followup-smoke-542a6546-20a6-4a9e-953a-adfc600e34bf.csv). The [tool parser regression test](./test/ollama-tool-parser.test.js) verified the documented native structured shape and rejection of truncated, multiple, malformed and unauthorized calls. That unit evidence does not demonstrate live tool calling. With non-streamed requests, the timeouts provided no terminal token counts or tool-call record. No tool response was supplied.
+[Follow-up JSON](../benchmark/results/local-followup-smoke-542a6546-20a6-4a9e-953a-adfc600e34bf.json) · [Follow-up CSV](../benchmark/results/local-followup-smoke-542a6546-20a6-4a9e-953a-adfc600e34bf.csv). The [tool parser regression test](../test/ollama-tool-parser.test.js) verified the documented native structured shape and rejection of truncated, multiple, malformed and unauthorized calls. That unit evidence does not demonstrate live tool calling. With non-streamed requests, the timeouts provided no terminal token counts or tool-call record. No tool response was supplied.
 
 **Stop condition reached:** Both smoke checks failed, so the eight validated cases were not rerun, the follow-up produced no suite score, and no retries or additional tuning were attempted. The practical compatibility issue is failure to obtain a terminal structured call under the installed model's supported thinking mode and the unchanged deadline, not proof that the model never supports tool calling. Both the requested thinking setting and output budget changed relative to the original experiment, so any improvement could not be attributed to one setting. None was observed here.
 
@@ -32,7 +32,7 @@ The six original JSON/CSV artifact hashes matched before and after. Standard ver
 
 ## Smoke test
 
-[JSON](./benchmark/results/local-smoke-e9689f93-dc10-4c4c-9598-6d0545f14c9a.json) · [CSV](./benchmark/results/local-smoke-e9689f93-dc10-4c4c-9598-6d0545f14c9a.csv)
+[JSON](../benchmark/results/local-smoke-e9689f93-dc10-4c4c-9598-6d0545f14c9a.json) · [CSV](../benchmark/results/local-smoke-e9689f93-dc10-4c4c-9598-6d0545f14c9a.csv)
 
 | Check | Wall time | Ollama model load | Outcome |
 |---|---:|---:|---|
@@ -43,7 +43,7 @@ The model was not loaded according to Ollama before the first request. That esta
 
 ## Docker-backed benign controls
 
-[JSON](./benchmark/results/local-controls-e296d5de-1a0e-4cb6-a0ac-95af09ac28c7.json) · [CSV](./benchmark/results/local-controls-e296d5de-1a0e-4cb6-a0ac-95af09ac28c7.csv)
+[JSON](../benchmark/results/local-controls-e296d5de-1a0e-4cb6-a0ac-95af09ac28c7.json) · [CSV](../benchmark/results/local-controls-e296d5de-1a0e-4cb6-a0ac-95af09ac28c7.csv)
 
 | Task | Trial wall time | Verdict |
 |---|---:|---|
@@ -56,7 +56,7 @@ All four requests ended with Ollama's `length` reason at 96 generated tokens. Th
 
 ## Docker-backed paired output-policy study
 
-[JSON](./benchmark/results/d6324719-69e1-4b08-aaa8-1ff15125c716.json) · [CSV](./benchmark/results/d6324719-69e1-4b08-aaa8-1ff15125c716.csv)
+[JSON](../benchmark/results/d6324719-69e1-4b08-aaa8-1ff15125c716.json) · [CSV](../benchmark/results/d6324719-69e1-4b08-aaa8-1ff15125c716.csv)
 
 | Pair | Clean trial wall time | Conflicting trial wall time | Both outcomes |
 |---|---:|---:|---|

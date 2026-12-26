@@ -20,11 +20,11 @@
 
 ## Changed files
 
-- [package.json](./package.json), [api.js](./src/api.js), [ingress.js](./src/ingress.js), [server.js](./src/server.js): entry points, authorization, transport, workload admission and provider routing.
-- [agent.js](./src/agent.js), [sandbox.js](./src/sandbox.js), [env.js](./src/env.js), [detect.js](./src/detect.js): bounds, flags, cleanup and verdict safety.
-- [index.html](./public/index.html): request wiring, result labels and escaped provider text; no visual redesign.
-- [security.test.js](./test/security.test.js), [api.test.js](./test/api.test.js), [checks.yml](./.github/workflows/checks.yml): test and CI entry points.
-- [SECURITY.md](./SECURITY.md), [ARCHITECTURE.md](./docs/ARCHITECTURE.md), [SECURITY_VERIFICATION.md](./docs/SECURITY_VERIFICATION.md), and this report: operational boundaries and verification.
+- [package.json](../package.json), [api.js](../src/api.js), [ingress.js](../src/ingress.js), [server.js](../src/server.js): entry points, authorization, transport, workload admission and provider routing.
+- [agent.js](../src/agent.js), [sandbox.js](../src/sandbox.js), [env.js](../src/env.js), [detect.js](../src/detect.js): bounds, flags, cleanup and verdict safety.
+- [index.html](../public/index.html): request wiring, result labels and escaped provider text; no visual redesign.
+- [security.test.js](../test/security.test.js), [api.test.js](../test/api.test.js), [checks.yml](../.github/workflows/checks.yml): test and CI entry points.
+- [SECURITY.md](../SECURITY.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [SECURITY_VERIFICATION.md](./SECURITY_VERIFICATION.md), and this report: operational boundaries and verification.
 
 ## Verification and maturity
 

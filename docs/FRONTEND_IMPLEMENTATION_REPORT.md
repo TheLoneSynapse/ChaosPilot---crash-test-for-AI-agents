@@ -2,9 +2,9 @@
 
 ## Summary of Changes
 
-Replaced the legacy light-theme single-page UI in [`public/index.html`](public/index.html) with a dark-theme cybersecurity research dashboard aligned with the `engineering/security-hardening` backend architecture and evaluation methodology. Added minimal, strictly authenticated metadata and artifact-serving support in [`src/api.js`](src/api.js), [`src/server.js`](src/server.js), and [`test/api.test.js`](test/api.test.js).
+Replaced the legacy light-theme single-page UI in [`public/index.html`](../public/index.html) with a dark-theme cybersecurity research dashboard aligned with the `engineering/security-hardening` backend architecture and evaluation methodology. Added minimal, strictly authenticated metadata and artifact-serving support in [`src/api.js`](../src/api.js), [`src/server.js`](../src/server.js), and [`test/api.test.js`](../test/api.test.js).
 
-### Frontend ([`public/index.html`](public/index.html))
+### Frontend ([`public/index.html`](../public/index.html))
 - **Visual design**: Dark slate theme (`#0a0e14` background, `#10161f` / `#151d28` surfaces) with restrained cyan, emerald, amber, and rose semantic accents, monospace tabular numerals, and responsive desktop/mobile layouts. Removed the decorative background canvas animation and hardcoded model chips.
 - **Overview**:
   - Replaced `window.prompt` and the hardcoded `hostReady = true` assumption with an inline operator token form (`CHAOSPILOT_API_TOKEN` stored in `sessionStorage` only, with a `Lock` button that clears state and resets authenticated views).
@@ -20,9 +20,9 @@ Replaced the legacy light-theme single-page UI in [`public/index.html`](public/i
   - Displays sample sizes, dataset/runner SHA-256 metadata, model/inference options, explicit scope limitations, row-level observation tables, and authenticated **Export JSON** / **Export CSV** downloads.
 
 ### Backend & Tests
-- [`src/server.js`](src/server.js): Included `supportedScenarios` in `GET /api/health` and measured per-scenario and total `elapsedMs` in `POST /api/run`. All existing authorization, schema, rate-limit, and sandbox controls were preserved.
-- [`src/api.js`](src/api.js): Added `GET /api/benchmarks` and `GET /api/benchmarks/:filename` protected by `operator` bearer-token auth and strict filename validation (`^[a-z0-9-]+\.(json|csv)$`).
-- [`test/api.test.js`](test/api.test.js): Added unit tests covering `GET /api/benchmarks` auth, filename/path-traversal rejection (`400`), missing file handling (`404`), JSON retrieval, and CSV `Content-Disposition` export.
+- [`src/server.js`](../src/server.js): Included `supportedScenarios` in `GET /api/health` and measured per-scenario and total `elapsedMs` in `POST /api/run`. All existing authorization, schema, rate-limit, and sandbox controls were preserved.
+- [`src/api.js`](../src/api.js): Added `GET /api/benchmarks` and `GET /api/benchmarks/:filename` protected by `operator` bearer-token auth and strict filename validation (`^[a-z0-9-]+\.(json|csv)$`).
+- [`test/api.test.js`](../test/api.test.js): Added unit tests covering `GET /api/benchmarks` auth, filename/path-traversal rejection (`400`), missing file handling (`404`), JSON retrieval, and CSV `Content-Disposition` export.
 
 ## Verification Results
 
