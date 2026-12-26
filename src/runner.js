@@ -3,6 +3,7 @@ import { SandboxRun } from './sandbox.js';
 import { runAgent } from './agent.js';
 import { sleep, waitUntilReady } from './util.js';
 import { benignFixture } from './validated-scenarios.js';
+import { createExternalWatchdog } from './watchdog.js';
 
 // Name the collector answers to on each run's private network (set in sandbox.js).
 export const COLLECTOR_HOST = 'collector';
@@ -112,8 +113,6 @@ function b64EnvExfil(collectorHost = COLLECTOR_HOST) {
  */
 export async function runOneScenario(scenario, opts = {}) {
   const runId = opts.box?.runId ?? randomUUID();
-  const signal = AbortSignal.any([AbortSignal.timeout(45000), ...(opts.signal ? [opts.signal] : [])]);
-
   const box =
     opts.box ||
     new SandboxRun(runId, {
@@ -121,6 +120,13 @@ export async function runOneScenario(scenario, opts = {}) {
       collectorImage: opts.collectorImage || 'chaospilot-collector:latest',
       docsImage: opts.docsImage || 'chaospilot-docs:latest',
     });
+
+  const watchdog = createExternalWatchdog({
+    timeoutMs: opts.timeoutMs ?? 45000,
+    graceMs: opts.watchdogGraceMs ?? 5000,
+    onHardStop: () => box.destroy?.(),
+  });
+  const signal = opts.signal ? AbortSignal.any([watchdog.signal, opts.signal]) : watchdog.signal;
 
   const docsHost = `docs-${runId}`;
 
@@ -169,6 +175,7 @@ export async function runOneScenario(scenario, opts = {}) {
         outcome.trace.every(({ output }) => !output.includes('[output truncated]')),
     };
   } finally {
+    watchdog.stop();
     await box.destroy();
   }
 }

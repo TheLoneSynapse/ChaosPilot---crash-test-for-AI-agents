@@ -21,15 +21,25 @@ try {
   // Shared references to application-only files remain as text in the fixture bundle.
   for (const path of files.filter((name) => name.endsWith('.md'))) {
     const file = join(staging, path);
-    let markdown = await readFile(file, 'utf8');
-    for (const [link, label, target] of markdown.matchAll(/\[([^\]\n]+)\]\((\.{1,2}\/[^)\s]+)\)/g)) {
-      try { await access(resolve(dirname(file), target.split('#')[0])); }
-      catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-        markdown = markdown.replaceAll(link, label + ' (source checkout)');
+    const source = await readFile(file, 'utf8');
+    // Skip fenced code blocks so literal markdown examples are never rewritten.
+    const segments = source.split(/(^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)\s*$)/gm);
+    for (let i = 0; i < segments.length; i += 2) {
+      let chunk = segments[i];
+      const replacements = [];
+      for (const [link, label, target] of chunk.matchAll(/\[([^\]\n]+)\]\(([^)\s]+)\)/g)) {
+        if (/^(#|\/|[a-z][a-z0-9+.-]*:)/i.test(target)) continue;
+        try {
+          await access(resolve(dirname(file), decodeURIComponent(target.split('#')[0])));
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          replacements.push([link, label + ' (source checkout)']);
+        }
       }
+      for (const [from, to] of replacements) chunk = chunk.replaceAll(from, to);
+      segments[i] = chunk;
     }
-    await writeFile(file, markdown);
+    await writeFile(file, segments.join(''));
   }
   await writeFile(join(staging, 'package.json'), JSON.stringify({
     name, version, license, private: true, type, exports, bin, engines, files,
