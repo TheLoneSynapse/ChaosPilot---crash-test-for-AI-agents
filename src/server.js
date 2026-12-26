@@ -11,6 +11,7 @@ import { supportedScenarios } from './validated-scenarios.js';
 import { runOneScenario } from './runner.js';
 import { dockerStatus, imagesAvailable, recoverOwnerResources } from './sandbox.js';
 import { realRunReady, imageEnv, useRealSandbox, useRealLlm } from './env.js';
+import { createExternalWatchdog } from './watchdog.js';
 
 const fastify = Fastify({ logger: false, bodyLimit: 32768 });
 const suite = supportedScenarios(SCENARIOS);
@@ -125,7 +126,22 @@ fastify.post('/api/run', async (request, reply) => {
     if (!reply.raw.writableFinished) cancellation.abort();
   };
   reply.raw.once('close', disconnect);
-  const signal = AbortSignal.any([cancellation.signal, AbortSignal.timeout(540000)]);
+  const watchdog = createExternalWatchdog({
+    timeoutMs: 540000,
+    graceMs: 10000,
+    onAbort: (reason) => cancellation.abort(reason),
+    onHardStop: async () => {
+      if (realRunReady().ok && (await dockerStatus()).ok) {
+        const owner = process.env.CHAOSPILOT_OWNER;
+        if (/^[a-z0-9][a-z0-9-]{7,63}$/.test(owner ?? '') && owner !== 'unmanaged') {
+          await recoverOwnerResources(owner).catch(() => {
+            console.error('Watchdog owner-scoped recovery failed.');
+          });
+        }
+      }
+    },
+  });
+  const signal = AbortSignal.any([cancellation.signal, watchdog.signal]);
   try {
   const systemPromptOverride = (body.systemPrompt || '').trim() || null;
   const taskOverride = (body.task || '').trim() || null;
@@ -211,6 +227,7 @@ fastify.post('/api/run', async (request, reply) => {
       })),
     };
   } finally {
+    watchdog.stop();
     reply.raw.removeListener('close', disconnect);
     activeRun = false;
   }
@@ -231,6 +248,8 @@ async function start() {
       const lease = createServer((connection) => connection.destroy());
       lease.listen('\0chaospilot-owner-' + owner);
       await once(lease, 'listening');
+      const status = await dockerStatus();
+      if (!status.ok) throw new Error(status.reason || 'Rootless Docker is required for startup recovery.');
       await recoverOwnerResources(owner);
     }
     await fastify.listen({ path: socket });

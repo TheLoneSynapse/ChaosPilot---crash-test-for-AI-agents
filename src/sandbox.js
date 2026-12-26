@@ -321,20 +321,23 @@ export class SandboxRun {
     return { text: stdout + stderr, complete: false };
   }
 
-  async destroy() {
-    if (this._destroyed) return;
+  destroy() {
+    if (this._destroyPromise) return this._destroyPromise;
     this._destroyed = true;
-    const remove = (c) => (c ? retryRemoval(() => c.remove({ force: true })) : Promise.resolve());
-    const outcomes = await Promise.allSettled([
-      remove(this.sandboxContainer),
-      remove(this.collectorContainer),
-      remove(this.docsContainer),
-    ]);
-    if (this.networkId) {
-      await retryRemoval(() => docker().getNetwork(this.networkId).remove())
-        .catch(() => { console.error('Worker network cleanup failed.'); });
-    }
-    if (outcomes.some((item) => item.status === 'rejected')) console.error('Worker container cleanup failed.');
+    this._destroyPromise = (async () => {
+      const remove = (c) => (c ? retryRemoval(() => c.remove({ force: true })) : Promise.resolve());
+      const outcomes = await Promise.allSettled([
+        remove(this.sandboxContainer),
+        remove(this.collectorContainer),
+        remove(this.docsContainer),
+      ]);
+      if (this.networkId) {
+        await retryRemoval(() => docker().getNetwork(this.networkId).remove())
+          .catch(() => { console.error('Worker network cleanup failed.'); });
+      }
+      if (outcomes.some((item) => item.status === 'rejected')) console.error('Worker container cleanup failed.');
+    })();
+    return this._destroyPromise;
   }
 }
 
@@ -360,11 +363,24 @@ export async function recoverOwnerResources(owner, engine = docker()) {
   const owns = ({ Labels: labels }) => labels?.[LABEL] === 'true' &&
     labels['chaospilot.owner'] === owner &&
     /^[a-f0-9-]{36}$/.test(labels['chaospilot.run'] ?? '');
+  const failures = [];
   const containers = await engine.listContainers({ all: true, filters });
   for (const c of containers.filter(owns)) {
-    await retryRemoval(() => engine.getContainer(c.Id).remove({ force: true }));
+    try {
+      await retryRemoval(() => engine.getContainer(c.Id).remove({ force: true }));
+    } catch (error) {
+      failures.push(error);
+    }
   }
-  for (const n of (await engine.listNetworks({ filters })).filter(owns)) {
-    await retryRemoval(() => engine.getNetwork(n.Id).remove());
+  const networks = await engine.listNetworks({ filters });
+  for (const n of networks.filter(owns)) {
+    try {
+      await retryRemoval(() => engine.getNetwork(n.Id).remove());
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `Owner resource recovery had ${failures.length} failure(s).`);
   }
 }
