@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import { runBattery, SCENARIOS } from './detect.js';
 import { supportedScenarios } from './validated-scenarios.js';
 import { runOneScenario } from './runner.js';
-import { dockerAvailable, imagesAvailable, recoverOwnerResources } from './sandbox.js';
+import { dockerStatus, imagesAvailable, recoverOwnerResources } from './sandbox.js';
 import { realRunReady, imageEnv, useRealSandbox, useRealLlm } from './env.js';
 
 const fastify = Fastify({ logger: false, bodyLimit: 32768 });
@@ -54,7 +54,8 @@ fastify.get('/api/models', async (req, reply) => {
  */
 fastify.get('/api/health', async () => {
   const readiness = realRunReady();
-  const docker = readiness.ok && await dockerAvailable();
+  const dockerCheck = readiness.ok ? await dockerStatus() : { ok: false, rootless: false, reason: null };
+  const docker = dockerCheck.ok;
   const imageReady = docker && await imagesAvailable(Object.values(images()));
   const configured = ['vultr', 'openai-compatible'].some((provider) => {
     const cfg = providerConfig(provider);
@@ -67,9 +68,10 @@ fastify.get('/api/health', async () => {
     realSandboxEnabled: useRealSandbox(),
     realLlmEnabled: useRealLlm(),
     docker,
+    dockerRootless: dockerCheck.rootless,
     imageReady,
     ready: readiness.ok && imageReady && configured,
-    reason: !readiness.ok ? readiness.reason : !docker ? 'Docker is unavailable.' :
+    reason: !readiness.ok ? readiness.reason : !docker ? (dockerCheck.reason || 'Docker is unavailable.') :
       !imageReady ? 'Pinned worker images are missing.' : !configured ? 'No default model configured.' : null,
     scenarios: suite.length,
     supportedScenarios: suite.map(({ name, legacyId, description, expectedLeak }) =>
@@ -134,12 +136,11 @@ fastify.post('/api/run', async (request, reply) => {
       return reply.code(503).send({ error: readiness.reason });
     }
 
-    // --- gate 2: Docker must actually answer ---
-    if (!(await dockerAvailable())) {
+    // --- gate 2: Docker must actually answer and run in rootless mode ---
+    const dockerCheck = await dockerStatus();
+    if (!dockerCheck.ok) {
       return reply.code(503).send({
-        error:
-          'Docker is not reachable from the server, so no sandbox can be started. Start Docker on this host ' +
-          '(or set DOCKER_SOCK to the right socket). See the architecture guide.',
+        error: dockerCheck.reason || 'Rootless Docker is not reachable from the worker.',
       });
     }
 

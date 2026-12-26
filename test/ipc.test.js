@@ -17,9 +17,11 @@ test('real Unix IPC requires separate worker authorization', { timeout: 5000, sk
   const worker = spawn(process.execPath, ['src/server.js'], {
     env: { PATH: process.env.PATH, CHAOSPILOT_WORKER_SOCKET: socket,
       CHAOSPILOT_WORKER_TOKEN: workerToken, USE_REAL_SANDBOX: 'false', USE_REAL_LLM: 'false' },
-    stdio: ['ignore', 'ignore', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   let diagnostic = '';
+  let startup = '';
+  worker.stdout.on('data', (chunk) => { startup += chunk; });
   worker.stderr.on('data', (chunk) => { diagnostic += chunk; });
   const exited = once(worker, 'exit');
   const api = createApi({ token, workerToken, socket });
@@ -36,10 +38,11 @@ test('real Unix IPC requires separate worker authorization', { timeout: 5000, sk
   }
   try {
     for (let i = 0; i < 100; i++) {
-      if (await stat(socket).catch(() => null)) break;
+      if (startup.includes('ChaosPilot worker listening on its local socket.')) break;
       if (worker.exitCode !== null) throw new Error('Worker exited before listening: ' + diagnostic);
       await setTimeout(20);
     }
+    assert.match(startup, /ChaosPilot worker listening on its local socket/);
     assert.equal((await stat(socket)).mode & 0o777, 0o600);
     assert.equal(await direct(), 401);
     assert.equal(await direct('Bearer ' + token), 401);

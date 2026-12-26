@@ -4,8 +4,8 @@
 // whether this host is allowed and able to run one at all, so the server can
 // refuse with a clear reason instead of producing a result it did not measure.
 //
-// Secrets (for example VULTR_INFERENCE_KEY) must come from the environment or
-// from the UI for a single run. They are not read from any checked-in env file
+// Secrets (for example VULTR_INFERENCE_KEY) come from the worker environment.
+// They are not read from any checked-in env file
 // and are never stored by the server.
 
 function isTrue(v) {

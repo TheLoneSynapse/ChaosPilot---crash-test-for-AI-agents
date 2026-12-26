@@ -1,0 +1,43 @@
+name: ChaosPilot Fixture Check
+
+# Example CI workflow using the declarative ChaosPilot CLI.
+# Runs the credential-free local fixture profile under Node 26 permissions.
+# Does not invoke Docker, external LLM providers, or untrusted plugins.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Initialize and validate starter scenario
+        run: |
+          node src/framework/cli.js init
+          node src/framework/cli.js validate chaospilot.json
+      - name: Run fixture self-check and evaluation
+        run: |
+          env -i "$(command -v node)" --permission \
+            --allow-fs-read=./src --allow-fs-read=./package.json --allow-fs-read=./chaospilot.json \
+            src/framework/cli.js doctor --approve-builtins
+          env -i "$(command -v node)" --permission \
+            --allow-fs-read=./src --allow-fs-read=./package.json --allow-fs-read=./chaospilot.json \
+            src/framework/cli.js run chaospilot.json --approve-builtins > result.json
+      - name: Export CSV summary
+        run: node src/framework/cli.js report result.json csv > result.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chaospilot-fixture-report
+          path: |
+            result.json
+            result.csv

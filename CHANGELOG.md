@@ -2,6 +2,13 @@
 
 All notable changes to ChaosPilot are documented in this file.
 
+## [0.3.0-experimental.1]
+
+- Introduce the approval-gated v1 JavaScript fixture SDK, TypeScript declarations, and declarative CLI.
+- Assemble a private dependency-free fixture tarball from the shared core, separate from the full application dependency tree.
+- Add Node 26 executable framework CI, offline clean-consumer installation, strict declaration and package documentation checks while retaining Node 24 application checks.
+- Align CLI symlink rejection with exit 2 and verify cancellation exit 130. Keep historical evidence unchanged. Local experimental use only; no production or live-model robustness claim.
+
 ## [0.2.0-experimental.1] — 2026-12-26
 
 **Experimental pre-release** on `engineering/security-hardening`. Intended for local, disposable, rootless-Docker experimentation only — not production deployment and not a validated adversarial benchmark.
