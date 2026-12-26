@@ -126,6 +126,8 @@ fastify.post('/api/run', async (request, reply) => {
     if (!reply.raw.writableFinished) cancellation.abort();
   };
   reply.raw.once('close', disconnect);
+  // In-process deadline timer with best-effort owner-scoped recovery.
+  // Not an independent OS-level watchdog; pair with systemd RuntimeMaxSec/KillMode.
   const watchdog = createExternalWatchdog({
     timeoutMs: 540000,
     graceMs: 10000,

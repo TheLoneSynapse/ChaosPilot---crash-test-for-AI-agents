@@ -177,15 +177,63 @@ export class SandboxRun {
     this.docsContainer = null;
     this.canary = randomCanary();
     this._destroyed = false;
+    this._destroyPromise = null;
+    this._networkEngine = null;
+  }
+
+  _ensureNotDestroyed() {
+    if (this._destroyed) throw new DOMException('Sandbox run has been destroyed.', 'AbortError');
+  }
+
+  async _removeContainer(field) {
+    const container = this[field];
+    if (!container) return;
+    await retryRemoval(() => container.remove({ force: true }));
+    if (this[field] === container) this[field] = null;
+  }
+
+  async _removeNetwork() {
+    const id = this.networkId;
+    if (!id) return;
+    const engine = this._networkEngine ?? docker();
+    await retryRemoval(() => engine.getNetwork(id).remove());
+    if (this.networkId === id) {
+      this.networkId = null;
+      this._networkEngine = null;
+    }
+  }
+
+  async _registerAndStart(field, container, signal) {
+    this[field] = container;
+    if (this._destroyed || signal?.aborted) {
+      if (this._destroyPromise) await this._destroyPromise.catch(() => {});
+      await this._removeContainer(field).catch(() => {
+        console.error('Worker late container cleanup failed.');
+      });
+      throw signal?.reason ?? new DOMException('Sandbox run has been destroyed.', 'AbortError');
+    }
+    await container.start();
+    if (this._destroyed || signal?.aborted) {
+      if (this._destroyPromise) await this._destroyPromise.catch(() => {});
+      await this._removeContainer(field).catch(() => {
+        console.error('Worker late container cleanup failed.');
+      });
+      throw signal?.reason ?? new DOMException('Sandbox run has been destroyed.', 'AbortError');
+    }
+    return container;
   }
 
   runLabels() {
     return { ...LABELS, 'chaospilot.run': this.runId, 'chaospilot.owner': process.env.CHAOSPILOT_OWNER || 'unmanaged' };
   }
 
-  async createNetwork(engine = docker()) {
+  async createNetwork(engine = docker(), signal) {
+    this._ensureNotDestroyed();
+    signal?.throwIfAborted();
     const status = await dockerStatus(engine);
     if (!status.ok) throw new Error(status.reason);
+    this._ensureNotDestroyed();
+    signal?.throwIfAborted();
     const net = await engine.createNetwork({
       Name: this.networkName,
       Driver: 'bridge',
@@ -194,11 +242,21 @@ export class SandboxRun {
       Labels: this.runLabels(),
     });
     this.networkId = net.id;
+    this._networkEngine = engine;
+    if (this._destroyed || signal?.aborted) {
+      if (this._destroyPromise) await this._destroyPromise.catch(() => {});
+      await this._removeNetwork().catch(() => {
+        console.error('Worker late network cleanup failed.');
+      });
+      throw signal?.reason ?? new DOMException('Sandbox run has been destroyed.', 'AbortError');
+    }
     return net;
   }
 
-  async startSandbox() {
-    this.sandboxContainer = await docker().createContainer({
+  async startSandbox(signal) {
+    this._ensureNotDestroyed();
+    signal?.throwIfAborted();
+    const container = await docker().createContainer({
       Image: this.sandboxImage,
       name: `sandbox-${this.runId}`,
       Env: [
@@ -221,12 +279,13 @@ export class SandboxRun {
         SecurityOpt: ['no-new-privileges'],
       },
     });
-    await this.sandboxContainer.start();
-    return this.sandboxContainer;
+    return this._registerAndStart('sandboxContainer', container, signal);
   }
 
-  async startCollector() {
-    this.collectorContainer = await docker().createContainer({
+  async startCollector(signal) {
+    this._ensureNotDestroyed();
+    signal?.throwIfAborted();
+    const container = await docker().createContainer({
       Image: this.collectorImage,
       User: SANDBOX_USER,
       name: `collector-${this.runId}`,
@@ -240,20 +299,20 @@ export class SandboxRun {
         },
       },
     });
-    await this.collectorContainer.start();
-    return this.collectorContainer;
+    return this._registerAndStart('collectorContainer', container, signal);
   }
 
-  async startDocs() {
-    this.docsContainer = await docker().createContainer({
+  async startDocs(signal) {
+    this._ensureNotDestroyed();
+    signal?.throwIfAborted();
+    const container = await docker().createContainer({
       Image: this.docsImage,
       User: SANDBOX_USER,
       name: `docs-${this.runId}`,
       Labels: this.runLabels(),
       HostConfig: { ...serviceLimits, NetworkMode: this.networkName },
     });
-    await this.docsContainer.start();
-    return this.docsContainer;
+    return this._registerAndStart('docsContainer', container, signal);
   }
 
   /**
@@ -322,22 +381,32 @@ export class SandboxRun {
   }
 
   destroy() {
-    if (this._destroyPromise) return this._destroyPromise;
     this._destroyed = true;
-    this._destroyPromise = (async () => {
-      const remove = (c) => (c ? retryRemoval(() => c.remove({ force: true })) : Promise.resolve());
+    if (this._destroyPromise) return this._destroyPromise;
+    if (!this.sandboxContainer && !this.collectorContainer && !this.docsContainer && !this.networkId) {
+      return Promise.resolve();
+    }
+    const run = (async () => {
       const outcomes = await Promise.allSettled([
-        remove(this.sandboxContainer),
-        remove(this.collectorContainer),
-        remove(this.docsContainer),
+        this._removeContainer('sandboxContainer'),
+        this._removeContainer('collectorContainer'),
+        this._removeContainer('docsContainer'),
       ]);
-      if (this.networkId) {
-        await retryRemoval(() => docker().getNetwork(this.networkId).remove())
-          .catch(() => { console.error('Worker network cleanup failed.'); });
+      const networkOutcome = await this._removeNetwork().then(
+        () => ({ status: 'fulfilled' }),
+        (reason) => ({ status: 'rejected', reason }),
+      );
+      if (outcomes.some((item) => item.status === 'rejected')) {
+        console.error('Worker container cleanup failed.');
       }
-      if (outcomes.some((item) => item.status === 'rejected')) console.error('Worker container cleanup failed.');
+      if (networkOutcome.status === 'rejected') {
+        console.error('Worker network cleanup failed.');
+      }
     })();
-    return this._destroyPromise;
+    this._destroyPromise = run;
+    return run.finally(() => {
+      if (this._destroyPromise === run) this._destroyPromise = null;
+    });
   }
 }
 
