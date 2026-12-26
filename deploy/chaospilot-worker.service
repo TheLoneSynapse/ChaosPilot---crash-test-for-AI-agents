@@ -1,0 +1,23 @@
+[Unit]
+Description=ChaosPilot isolated Docker worker
+After=docker.service
+Requires=docker.service
+
+[Service]
+User=chaospilot-worker
+Group=chaospilot-ipc
+SupplementaryGroups=docker
+WorkingDirectory=/opt/chaospilot
+EnvironmentFile=/etc/chaospilot/worker.env
+Environment=CHAOSPILOT_WORKER_SOCKET=/run/chaospilot/worker.sock
+RuntimeDirectory=chaospilot
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/node /opt/chaospilot/src/server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30s
+KillMode=control-group
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

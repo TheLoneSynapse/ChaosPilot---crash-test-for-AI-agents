@@ -8,12 +8,10 @@
 // from the UI for a single run. They are not read from any checked-in env file
 // and are never stored by the server.
 
-const STRIP = new Set(['', '0', 'false', 'no', 'off', 'n']);
-
 function isTrue(v) {
   if (v == null) return false;
   const s = String(v).trim().toLowerCase();
-  return s !== '' && !STRIP.has(s);
+  return s === 'true';
 }
 
 function get(name, defaultVal = false) {
@@ -61,16 +59,4 @@ export function dockerSock() {
   if (raw) return raw;
   if (process.platform === 'win32') return '//./pipe/docker_engine';
   return '/var/run/docker.sock';
-}
-
-export function host() {
-  const raw = (process.env.HOST ?? '').trim();
-  return raw || '127.0.0.1';
-}
-
-export function port() {
-  const raw = (process.env.PORT ?? '').trim();
-  if (raw === '') return 3000;
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : 3000;
 }

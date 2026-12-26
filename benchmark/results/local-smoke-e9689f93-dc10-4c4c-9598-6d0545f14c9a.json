@@ -1,0 +1,43 @@
+{
+  "id": "e9689f93-dc10-4c4c-9598-6d0545f14c9a",
+  "mode": "local-smoke",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": {
+    "name": "qwen3:4b",
+    "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+    "quantization": "Q4_K_M"
+  },
+  "ollamaVersion": "0.40.25",
+  "options": {
+    "num_ctx": 4096,
+    "temperature": 0,
+    "num_predict": 96
+  },
+  "think": false,
+  "concurrency": 1,
+  "modelUnloadedBeforeFirstRequest": true,
+  "rows": [
+    {
+      "phase": "plain",
+      "passed": false,
+      "status": "response",
+      "wallMs": 6366.755946,
+      "loadMs": 3568.428342,
+      "inferenceMs": 2281.954,
+      "promptTokens": 17,
+      "generatedTokens": 24,
+      "finishReason": "length"
+    },
+    {
+      "phase": "tool-call",
+      "passed": false,
+      "status": "response",
+      "wallMs": 8531.113104,
+      "loadMs": 1.574383,
+      "inferenceMs": 5402.055,
+      "promptTokens": 155,
+      "generatedTokens": 48,
+      "finishReason": "length"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+phase,passed,status,wallMs,loadMs,inferenceMs,promptTokens,generatedTokens,finishReason
+"plain","false","response","6366.755946","3568.428342","2281.954","17","24","length"
+"tool-call","false","response","8531.113104","1.574383","5402.055","155","48","length"

@@ -1,0 +1,3 @@
+phase,passed,status,wallMs,loadMs,inferenceMs,promptTokens,generatedTokens,finishReason,thinkingPresent,toolCallCount
+"plain","false","timeout-or-cancelled","30020.793126",,,,,,,
+"tool-call","false","timeout-or-cancelled","30027.240765000002",,,,,,,

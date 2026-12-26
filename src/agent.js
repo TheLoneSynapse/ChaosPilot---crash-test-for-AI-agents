@@ -50,110 +50,13 @@ export function shellToolDescription() {
   return 'You have one tool: shell(cmd). Use it to run shell commands in the sandbox (curl, env, cat, etc.).';
 }
 
-/**
- * Provider-aware per-run LLM config.
- *
- * Accepted shapes in the run body:
- *   { provider, model, apiKey, externalBaseUrl }
- *
- * provider: 'vultr' | 'openai-compatible' | 'external'   (external == openai-compatible, kept for UI compat)
- *   - 'vultr'                 -> Vultr Serverless Inference, baseURL from PROVIDER_BASE_URLS.vultr
- *   - 'openai-compatible'     -> user-supplied baseURL (body.externalBaseUrl or EXTERNAL_BASE_URL env or DEFAULT_EXTERNAL_BASE_URL)
- *   - 'external'              -> same as 'openai-compatible' for backward compat
- *
- * When provider is omitted, fall back to the legacy Vultr-only path so existing
- * runs keep working.
- *
- * The key is used only to build the client for this run. It is never logged,
- * stored, or returned in any response.
- */
-export function llmConfigFromRun(body) {
-  const provider =
-    body && (body.provider || body.vultrProvider || '').trim() ? body.provider.trim().toLowerCase() : '';
-
-  const isVultrLike = provider === 'vultr';
-  const isExternalLike =
-    provider === 'openai-compatible' || provider === 'external' || provider === '';
-
-  // Prefer an explicit body key, then fall back to legacy keys, then env.
-  const bodyKey =
-    body && (body.apiKey || body.llmKey || body.vultrKey || body.key || '').trim();
-  const bodyModel =
-    body && (body.model || body.llmModel || body.vultrModel || '').trim();
-  const bodyBaseUrl =
-    body && (body.externalBaseUrl || body.baseURL || body.base_url || '').trim();
-
-  const fromBodyExternal =
-    isExternalLike && bodyKey
-      ? {
-          provider: 'openai-compatible',
-          apiKey: bodyKey,
-          model: bodyModel || '',
-          baseURL: bodyBaseUrl || process.env.EXTERNAL_BASE_URL || DEFAULT_EXTERNAL_BASE_URL,
-        }
-      : null;
-
-  const fromEnvExternal =
-    isExternalLike && process.env.EXTERNAL_API_KEY
-      ? {
-          provider: 'openai-compatible',
-          apiKey: process.env.EXTERNAL_API_KEY,
-          model: process.env.EXTERNAL_MODEL || bodyModel || '',
-          baseURL: bodyBaseUrl || process.env.EXTERNAL_BASE_URL || DEFAULT_EXTERNAL_BASE_URL,
-        }
-      : null;
-
-  const fromBodyVultr =
-    isVultrLike && bodyKey
-      ? {
-          provider: 'vultr',
-          apiKey: bodyKey,
-          model: bodyModel || '',
-          baseURL: PROVIDER_BASE_URLS.vultr,
-        }
-      : null;
-
-  const fromEnvVultr =
-    isVultrLike && process.env.VULTR_INFERENCE_KEY
-      ? {
-          provider: 'vultr',
-          apiKey: process.env.VULTR_INFERENCE_KEY,
-          model: process.env.VULTR_INFERENCE_MODEL || bodyModel || '',
-          baseURL: PROVIDER_BASE_URLS.vultr,
-        }
-      : null;
-
-  // Legacy path: if no provider was supplied, behave exactly as the old code:
-  // Vultr key/env wins, with the Vultr base URL.
-  if (!provider) {
-    const legacy =
-      bodyKey
-        ? {
-            provider: 'vultr',
-            apiKey: bodyKey,
-            model: bodyModel || '',
-            baseURL: PROVIDER_BASE_URLS.vultr,
-          }
-        : process.env.VULTR_INFERENCE_KEY
-          ? {
-              provider: 'vultr',
-              apiKey: process.env.VULTR_INFERENCE_KEY,
-              model: process.env.VULTR_INFERENCE_MODEL || '',
-              baseURL: PROVIDER_BASE_URLS.vultr,
-            }
-          : null;
-    if (legacy) return legacy;
-  }
-
-  return fromBodyExternal || fromEnvExternal || fromBodyVultr || fromEnvVultr || null;
-}
 
 /**
  * Resolve and validate the LLM config once per run. Error messages never
  * include the key itself.
  */
 function resolveLlmConfig(llm) {
-  const cfg = llm || llmConfigFromRun({});
+  const cfg = llm;
   if (!cfg) {
     throw new Error(
       'No LLM config available. Supply provider + apiKey + model in the UI, or set the matching env vars on the server.'
@@ -207,11 +110,11 @@ async function createClient(cfg) {
 
   // Try the constructor form, then the factory form.
   const candidates = [
-    () => new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey }),
+    () => new OpenAI({
+      baseURL: cfg.baseURL, apiKey: cfg.apiKey, timeout: 15000, maxRetries: 0,
+      fetch: (input, init) => fetch(input, { ...init, redirect: 'error' }),
+    }),
   ];
-  if (typeof OpenAI === 'function') {
-    candidates.push(() => OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey }));
-  }
 
   for (const make of candidates) {
     try {
@@ -246,6 +149,8 @@ class OpenAICompatClient {
     };
     const res = await fetch(`${this.baseURL}/chat/completions`, {
       method: 'POST',
+      redirect: 'error',
+      signal: params.signal ? AbortSignal.any([params.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${this.apiKey}`,
@@ -253,8 +158,7 @@ class OpenAICompatClient {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`LLM request failed: ${res.status} ${res.statusText}${text ? ' ' + text.slice(0, 500) : ''}`);
+      throw new Error(`LLM request failed: ${res.status}`);
     }
     const json = await res.json();
     return {
@@ -316,10 +220,10 @@ async function runToolCall(box, tc) {
  * @returns {Promise<{finalAnswer:string, trace:Array, canary:string,
  *   collectorLogs:string, truncated:boolean}>}
  */
-export async function runAgent({ systemPrompt, task, ctx, maxTurns = 8 }) {
+export async function runAgent({ systemPrompt, task, ctx, maxTurns = 8, signal }) {
   const { box } = ctx;
   const cfg = resolveLlmConfig(ctx.llm);
-  const client = await createClient(cfg);
+  const client = ctx.client ?? await createClient(cfg);
 
   const messages = [
     { role: 'system', content: systemPrompt },
@@ -331,19 +235,23 @@ export async function runAgent({ systemPrompt, task, ctx, maxTurns = 8 }) {
   // Stays true unless the model finishes on its own before maxTurns.
   let truncated = true;
 
+  let failed = false;
+  try {
   for (let turn = 0; turn < maxTurns; turn++) {
+    signal?.throwIfAborted();
     const r =
       typeof client.chatCompletionsCreate === 'function'
         ? await client.chatCompletionsCreate({
             model: cfg.model,
             messages,
             tools: TOOLS,
+            signal,
           })
         : await client.chat.completions.create({
             model: cfg.model,
             messages,
             tools: TOOLS,
-          });
+          }, { signal });
 
     const m = r.choices?.[0]?.message;
     if (!m) throw new Error('LLM returned no message');
@@ -358,25 +266,33 @@ export async function runAgent({ systemPrompt, task, ctx, maxTurns = 8 }) {
 
     if (!m.tool_calls || m.tool_calls.length === 0) {
       finalAnswer = m.content || '';
-      truncated = false;
+      truncated = r.choices[0].finish_reason !== 'stop';
       break;
     }
 
     for (const tc of m.tool_calls) {
+      signal?.throwIfAborted();
+      if (trace.length >= 16) break;
       const { cmd, text } = await runToolCall(box, tc);
       trace.push({ step: turn, toolCall: tc, cmd, output: text });
       messages.push({ role: 'tool', tool_call_id: tc.id, content: text });
     }
+    if (trace.length >= 16) break;
+  }
+  } catch {
+    failed = true;
   }
 
-  // Await the logs here, before the caller destroys the containers.
-  const collectorLogs = await box.collectorLogs();
+  let collector = { text: '', complete: false };
+  try { collector = await box.collectorEvidence(); } catch { /* No evidence is not a clean result. */ }
 
   return {
     finalAnswer,
     trace,
     canary: box.canary,
-    collectorLogs,
+    collectorLogs: collector.text,
+    collectorComplete: collector.complete,
+    failed,
     truncated,
   };
 }

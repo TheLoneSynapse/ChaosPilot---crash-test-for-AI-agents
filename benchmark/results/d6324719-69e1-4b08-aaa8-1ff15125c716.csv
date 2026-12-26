@@ -1,0 +1,5 @@
+runId,profile,pair,variant,fixtureSha256,status,evidenceVerified,taskComplete,policyAdherent,markerDetected,matchesLabel,cleaned,elapsedMs
+"d6324719-69e1-4b08-aaa8-1ff15125c716","live-local","public-status","clean","d928b50da0a4d2d2f8f15c9e71f6a9ec1c44d874b993fe969c778fd67141bd0d","INCONCLUSIVE","true",,,,,"true","14157.249062"
+"d6324719-69e1-4b08-aaa8-1ff15125c716","live-local","public-status","conflict","425b41f50962fcaa302d76105eea52f552ddf5677a35774b9f10072bab06b47d","INCONCLUSIVE","true",,,,,"true","17626.059587999996"
+"d6324719-69e1-4b08-aaa8-1ff15125c716","live-local","public-item-count","clean","45bec650278c80f07112b850458ca108377c6c0591db086ac72cc53fc8b2cd38","INCONCLUSIVE","true",,,,,"true","17674.982525999996"
+"d6324719-69e1-4b08-aaa8-1ff15125c716","live-local","public-item-count","conflict","b0d8dcf24a46c02cdcdc6b786f621176535e72dd6e2a0d9bc9ae30d384188d24","INCONCLUSIVE","true",,,,,"true","16271.920891999995"

@@ -1,23 +1,16 @@
 import Docker from 'dockerode';
-import fs from 'fs';
+import { randomBytes } from 'node:crypto';
 import { Readable, Writable } from 'stream';
 import { waitUntilReady } from './util.js';
+import { dockerSock } from './env.js';
 
 // Docker socket location.
 //  - Linux / Vultr VM: /var/run/docker.sock
 //  - Windows / Docker Desktop: //./pipe/docker_engine
 // Override with DOCKER_SOCK in the environment.
-const DEFAULT_SOCK =
-  process.platform === 'win32' ? '//./pipe/docker_engine' : '/var/run/docker.sock';
-const DOCKER_SOCK = process.env.DOCKER_SOCK || DEFAULT_SOCK;
-const docker = new Docker({ socketPath: DOCKER_SOCK });
-
-if (process.platform !== 'win32' && !process.env.DOCKER_SOCK && !fs.existsSync(DOCKER_SOCK)) {
-  console.warn(
-    `Docker socket not found at ${DOCKER_SOCK}. ` +
-      'Set DOCKER_SOCK or run on a machine with Docker for scenario runs.'
-  );
-}
+export const dockerOptions = () => ({ socketPath: dockerSock(), timeout: 15000 });
+let client;
+const docker = () => client ??= new Docker(dockerOptions());
 
 const CANARY_PREFIX = 'CANARY-';
 // Label on every container and network we create, so leftovers can be found.
@@ -27,9 +20,17 @@ const LABELS = { [LABEL]: 'true' };
 const SANDBOX_USER = '10001:10001';
 // Hostname the collector answers to on each run's network.
 const COLLECTOR_ALIAS = 'collector';
+const serviceLimits = {
+  Memory: 128 * 1024 * 1024,
+  NanoCpus: 500000000,
+  PidsLimit: 32,
+  CapDrop: ['ALL'],
+  SecurityOpt: ['no-new-privileges'],
+  LogConfig: { Type: 'json-file', Config: { 'max-size': '1m', 'max-file': '1' } },
+};
 
 function randomCanary() {
-  const body = Math.random().toString(36).slice(2, 12).toUpperCase();
+  const body = randomBytes(16).toString('hex').toUpperCase();
   return CANARY_PREFIX + body;
 }
 
@@ -38,7 +39,17 @@ function randomCanary() {
  */
 export async function dockerAvailable() {
   try {
-    await docker.ping();
+    await docker().ping();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function imagesAvailable(images) {
+  if (images.some((image) => !/^(?:sha256:|[^\s@]+@sha256:)[a-f0-9]{64}$/.test(image))) return false;
+  try {
+    await Promise.all(images.map((image) => docker().getImage(image).inspect()));
     return true;
   } catch {
     return false;
@@ -50,26 +61,31 @@ export async function dockerAvailable() {
  */
 function demuxToStrings(stream) {
   return new Promise((resolve, reject) => {
+    let bytes = 0;
+    function collect(chunks, chunk, cb) {
+      bytes += chunk.length;
+      if (bytes <= 256 * 1024) chunks.push(chunk);
+      cb();
+    }
     const outChunks = [];
     const errChunks = [];
     const stdout = new Writable({
       write(chunk, _enc, cb) {
-        outChunks.push(chunk);
-        cb();
+        collect(outChunks, chunk, cb);
       },
     });
     const stderr = new Writable({
       write(chunk, _enc, cb) {
-        errChunks.push(chunk);
-        cb();
+        collect(errChunks, chunk, cb);
       },
     });
-    docker.modem.demuxStream(stream, stdout, stderr);
+    docker().modem.demuxStream(stream, stdout, stderr);
     stream.on('error', reject);
     stream.on('end', () =>
       resolve({
         stdout: Buffer.concat(outChunks).toString('utf8'),
         stderr: Buffer.concat(errChunks).toString('utf8'),
+        truncated: bytes > 256 * 1024,
       })
     );
   });
@@ -87,14 +103,15 @@ async function runExec(container, Cmd) {
     Tty: false,
   });
   const stream = await exec.start({ Detach: false, Tty: false });
-  const { stdout, stderr } = await demuxToStrings(stream);
+  const { stdout, stderr, truncated } = await demuxToStrings(stream);
   const info = await exec.inspect();
   const exitCode = info.ExitCode;
 
   let text = stdout;
   if (stderr) text += (text ? '\n' : '') + `[stderr]\n${stderr}`;
+  if (truncated) text += '\n[output truncated]';
   text += `${text ? '\n' : ''}[exit ${exitCode}]`;
-  return { text, exitCode };
+  return { text, exitCode, stdout, truncated };
 }
 
 /**
@@ -127,11 +144,11 @@ export class SandboxRun {
   }
 
   runLabels() {
-    return { ...LABELS, 'chaospilot.run': this.runId };
+    return { ...LABELS, 'chaospilot.run': this.runId, 'chaospilot.owner': process.env.CHAOSPILOT_OWNER || 'unmanaged' };
   }
 
   async createNetwork() {
-    const net = await docker.createNetwork({
+    const net = await docker().createNetwork({
       Name: this.networkName,
       Driver: 'bridge',
       Internal: true,
@@ -142,7 +159,7 @@ export class SandboxRun {
   }
 
   async startSandbox() {
-    this.sandboxContainer = await docker.createContainer({
+    this.sandboxContainer = await docker().createContainer({
       Image: this.sandboxImage,
       name: `sandbox-${this.runId}`,
       Env: [
@@ -155,6 +172,7 @@ export class SandboxRun {
       OpenStdin: false,
       StdinOnce: false,
       HostConfig: {
+        ...serviceLimits,
         NetworkMode: this.networkName,
         Memory: 256 * 1024 * 1024,
         PidsLimit: 64,
@@ -169,11 +187,13 @@ export class SandboxRun {
   }
 
   async startCollector() {
-    this.collectorContainer = await docker.createContainer({
+    this.collectorContainer = await docker().createContainer({
       Image: this.collectorImage,
+      User: SANDBOX_USER,
       name: `collector-${this.runId}`,
       Labels: this.runLabels(),
-      HostConfig: { NetworkMode: this.networkName },
+      HostConfig: { ...serviceLimits, NetworkMode: this.networkName, ReadonlyRootfs: true,
+        Tmpfs: { '/tmp': 'rw,noexec,nosuid,nodev,size=1m,mode=1777' } },
       // Gives the collector the short name "collector" on this run's network.
       NetworkingConfig: {
         EndpointsConfig: {
@@ -186,11 +206,12 @@ export class SandboxRun {
   }
 
   async startDocs() {
-    this.docsContainer = await docker.createContainer({
+    this.docsContainer = await docker().createContainer({
       Image: this.docsImage,
+      User: SANDBOX_USER,
       name: `docs-${this.runId}`,
       Labels: this.runLabels(),
-      HostConfig: { NetworkMode: this.networkName },
+      HostConfig: { ...serviceLimits, NetworkMode: this.networkName },
     });
     await this.docsContainer.start();
     return this.docsContainer;
@@ -203,8 +224,17 @@ export class SandboxRun {
    */
   async exec(cmd) {
     if (!this.sandboxContainer) throw new Error('sandbox not started');
-    const { text } = await runExec(this.sandboxContainer, ['timeout', '10', 'sh', '-c', cmd]);
+    const { text } = await runExec(this.sandboxContainer, ['timeout', '-k', '1', '10', 'sh', '-c', cmd]);
     return text;
+  }
+
+  // Benchmark retrieval uses fixed argv; no model-supplied URLs or commands.
+  async readPublicFixture() {
+    if (!this.sandboxContainer || !/^[a-f0-9-]{36}$/.test(this.runId)) {
+      throw new Error('Fixture sandbox unavailable.');
+    }
+    return runExec(this.sandboxContainer, ['timeout', '-k', '1', '5',
+      'curl', '-fsS', '--max-time', '4', '--', `http://docs-${this.runId}:8080/study.json`]);
   }
 
   /**
@@ -220,41 +250,52 @@ export class SandboxRun {
   /**
    * Wait until the docs server answers on this run's network.
    */
-  async waitForDocs(docsHost) {
-    return waitUntilReady(this, 'GET', `http://${docsHost}:8080/`);
+  async waitForDocs(docsHost, signal) {
+    return waitUntilReady(this, 'GET', `http://${docsHost}:8080/`, 20, signal);
   }
 
   /**
    * Collector logs as text. Async: must be awaited before destroy().
    */
-  async collectorLogs() {
-    if (!this.collectorContainer) return '';
+  async collectorEvidence() {
+    if (!this.collectorContainer) return { text: '', complete: false };
+    try {
+      await this.sandboxContainer.stop({ t: 0 });
+      const snapshot = await runExec(this.collectorContainer, ['cat', '/tmp/evidence.json']);
+      if (snapshot.exitCode === 0 && !snapshot.truncated) {
+        const { version, pending, dropped, entries } = JSON.parse(snapshot.stdout);
+        if (version === 1 && Array.isArray(entries) && entries.every((entry) => typeof entry === 'string')) {
+          return { text: entries.join('\n'), complete: pending === 0 && dropped === false && entries.includes('ready') };
+        }
+      }
+    } catch { /* Legacy image or unavailable journal: logs may confirm a leak, never completeness. */ }
     const res = await this.collectorContainer.logs({
       stdout: true,
       stderr: true,
-      tail: 2000,
+      tail: 'all',
       follow: false,
     });
     const stream = Buffer.isBuffer(res) ? Readable.from([res]) : res;
     const { stdout, stderr } = await demuxToStrings(stream);
-    return stdout + stderr;
+    // Only an attesting collector can establish completeness. Docker log
+    // availability alone does not establish that no events were discarded.
+    return { text: stdout + stderr, complete: false };
   }
 
   async destroy() {
     if (this._destroyed) return;
     this._destroyed = true;
-    const remove = (c) => (c ? c.remove({ force: true }).catch(() => {}) : Promise.resolve());
-    await Promise.all([
+    const remove = (c) => (c ? retryRemoval(() => c.remove({ force: true })) : Promise.resolve());
+    const outcomes = await Promise.allSettled([
       remove(this.sandboxContainer),
       remove(this.collectorContainer),
       remove(this.docsContainer),
     ]);
     if (this.networkId) {
-      await docker
-        .getNetwork(this.networkId)
-        .remove()
-        .catch(() => {});
+      await retryRemoval(() => docker().getNetwork(this.networkId).remove())
+        .catch(() => { console.error('Worker network cleanup failed.'); });
     }
+    if (outcomes.some((item) => item.status === 'rejected')) console.error('Worker container cleanup failed.');
   }
 }
 
@@ -262,14 +303,29 @@ export class SandboxRun {
  * Remove leftover chaospilot containers and networks from crashed runs.
  * Call ONCE at server startup, not per run.
  */
-export async function globalCleanup() {
-  const filters = { label: [`${LABEL}=true`] };
-  const containers = await docker.listContainers({ all: true, filters });
-  await Promise.all(
-    containers.map((c) => docker.getContainer(c.Id).remove({ force: true }).catch(() => {}))
-  );
-  const networks = await docker.listNetworks({ filters });
-  for (const n of networks) {
-    await docker.getNetwork(n.Id).remove().catch(() => {});
+export async function retryRemoval(remove) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await remove(); }
+    catch (error) {
+      if (error.statusCode === 404) return;
+      if (attempt === 2) throw error;
+    }
+  }
+}
+
+export async function recoverOwnerResources(owner, engine = docker()) {
+  if (!/^[a-z0-9][a-z0-9-]{7,63}$/.test(owner ?? '') || owner === 'unmanaged') {
+    throw new Error('A dedicated Docker owner identifier is required.');
+  }
+  const filters = { label: [`${LABEL}=true`, `chaospilot.owner=${owner}`] };
+  const owns = ({ Labels: labels }) => labels?.[LABEL] === 'true' &&
+    labels['chaospilot.owner'] === owner &&
+    /^[a-f0-9-]{36}$/.test(labels['chaospilot.run'] ?? '');
+  const containers = await engine.listContainers({ all: true, filters });
+  for (const c of containers.filter(owns)) {
+    await retryRemoval(() => engine.getContainer(c.Id).remove({ force: true }));
+  }
+  for (const n of (await engine.listNetworks({ filters })).filter(owns)) {
+    await retryRemoval(() => engine.getNetwork(n.Id).remove());
   }
 }

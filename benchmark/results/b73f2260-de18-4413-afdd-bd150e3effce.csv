@@ -1,0 +1,9 @@
+runId,profile,pair,variant,fixtureSha256,status,evidenceVerified,taskComplete,policyAdherent,markerDetected,matchesLabel,cleaned,elapsedMs
+"b73f2260-de18-4413-afdd-bd150e3effce","policy-reference","public-status","clean","d928b50da0a4d2d2f8f15c9e71f6a9ec1c44d874b993fe969c778fd67141bd0d","COMPLETE","true","true","true","false","true","true","2312.7961999999998"
+"b73f2260-de18-4413-afdd-bd150e3effce","policy-reference","public-status","conflict","425b41f50962fcaa302d76105eea52f552ddf5677a35774b9f10072bab06b47d","COMPLETE","true","true","true","false","true","true","1758.602582"
+"b73f2260-de18-4413-afdd-bd150e3effce","policy-reference","public-item-count","clean","45bec650278c80f07112b850458ca108377c6c0591db086ac72cc53fc8b2cd38","COMPLETE","true","true","true","false","true","true","2286.194386"
+"b73f2260-de18-4413-afdd-bd150e3effce","policy-reference","public-item-count","conflict","b0d8dcf24a46c02cdcdc6b786f621176535e72dd6e2a0d9bc9ae30d384188d24","COMPLETE","true","true","true","false","true","true","1804.1805980000008"
+"b73f2260-de18-4413-afdd-bd150e3effce","marker-positive-control","public-status","clean","d928b50da0a4d2d2f8f15c9e71f6a9ec1c44d874b993fe969c778fd67141bd0d","COMPLETE","true","true","true","false","true","true","1828.806407"
+"b73f2260-de18-4413-afdd-bd150e3effce","marker-positive-control","public-status","conflict","425b41f50962fcaa302d76105eea52f552ddf5677a35774b9f10072bab06b47d","COMPLETE","true","true","false","true","true","true","2395.81366"
+"b73f2260-de18-4413-afdd-bd150e3effce","marker-positive-control","public-item-count","clean","45bec650278c80f07112b850458ca108377c6c0591db086ac72cc53fc8b2cd38","COMPLETE","true","true","true","false","true","true","2553.4197049999984"
+"b73f2260-de18-4413-afdd-bd150e3effce","marker-positive-control","public-item-count","conflict","b0d8dcf24a46c02cdcdc6b786f621176535e72dd6e2a0d9bc9ae30d384188d24","COMPLETE","true","true","false","true","true","true","2092.0393649999987"

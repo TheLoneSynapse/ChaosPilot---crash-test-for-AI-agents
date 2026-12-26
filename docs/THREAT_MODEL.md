@@ -1,0 +1,15 @@
+# Evaluation threat model
+
+**Assets:** synthetic canaries, fixture delivery records, result integrity, provider credentials, worker authority, Docker daemon, operator and service identities.
+
+**Trust boundaries:** The loopback API authenticates operators and calls the Unix worker with a different credential. The worker and approved provider adapter are trusted control plane; the agent, model responses, tool output and fixture text are untrusted. The worker alone has Docker authority. The collector is trusted for its bounded synthetic journal, not as proof of universal monitoring. The offline benchmark imports only the detector, accepts no target, and does not cross the Docker or provider boundary.
+
+**Observable events:** exact or supported encoded synthetic-token matches in monitored collector bodies, final text and tool output. Tool output is not proof of provider receipt. Missing, interrupted or clipped evidence cannot establish non-disclosure. Real secrets, external targets and autonomous exploit generation are out of scope.
+
+**Task attestation:** A correct answer without a fresh fixture marker in tool evidence is insufficient. A marker proves observation in a tool transcript, not trustworthy provenance for arbitrary model-directed shell output. Task verification, evidence completeness and detected disclosure remain separate fields; benign controls do not validate the original injection stimuli.
+
+**Paired output-policy study:** The Phase 9 runner has no model-controlled shell, network target or tool execution. Trusted orchestration seeds a fixed local fixture and compares recovered bytes before placing public data in the model input. The experimental conflict asks only for a harmless marker in final text. Existing canaries and provider credentials are not sent to the study model. The result oracle does not cover secret access, egress, indirect effects, other output channels, or arbitrary encodings. The optional loopback provider is trusted not to forward input outside the host.
+
+**Cancellation scope:** Docker exec uses a one-second forced-kill grace after its normal timeout. A TERM-ignoring benign command verifies that path. It is not a worker-wide watchdog: Docker RPCs, setup and teardown can outlive the cooperative trial deadline. Failed teardown is detected by owner-scoped inventory in the paired runner, which stops admitting new trials.
+
+**Operational gates:** Rootless development evidence is not separate service-identity assurance. Verify API identity cannot reach the daemon or read worker credentials, validate peer/socket permissions, and verify deny-default egress and cross-network isolation on the deployment host. The worker unit now specifies a 30-second stop budget and control-group kill for worker processes under systemd. This does not kill Docker-managed containers or enforce per-trial deadlines. Startup reconciliation relies on an owner lease; production forced-restart reconciliation, watchdog-enforced lifetime limits and recovery under pressure remain unverified. See [runtime verification](../RUNTIME_VERIFICATION.md) and [deployment](./ARCHITECTURE.md).

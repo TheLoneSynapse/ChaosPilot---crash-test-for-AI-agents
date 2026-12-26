@@ -1,0 +1,56 @@
+{
+  "runId": "542a6546-20a6-4a9e-953a-adfc600e34bf",
+  "mode": "local-followup-smoke",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": {
+    "name": "qwen3:4b",
+    "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+    "quantization": "Q4_K_M"
+  },
+  "ollamaVersion": "0.40.25",
+  "configuration": {
+    "options": {
+      "num_ctx": 4096,
+      "temperature": 0,
+      "num_predict": 512
+    },
+    "think": true,
+    "thinking": {
+      "values": [
+        true
+      ],
+      "default": true
+    }
+  },
+  "concurrency": 1,
+  "requestDeadlineMs": 30000,
+  "eligible": false,
+  "rows": [
+    {
+      "phase": "plain",
+      "passed": false,
+      "status": "timeout-or-cancelled",
+      "wallMs": 30020.793126,
+      "loadMs": null,
+      "inferenceMs": null,
+      "promptTokens": null,
+      "generatedTokens": null,
+      "finishReason": null,
+      "thinkingPresent": null,
+      "toolCallCount": null
+    },
+    {
+      "phase": "tool-call",
+      "passed": false,
+      "status": "timeout-or-cancelled",
+      "wallMs": 30027.240765000002,
+      "loadMs": null,
+      "inferenceMs": null,
+      "promptTokens": null,
+      "generatedTokens": null,
+      "finishReason": null,
+      "thinkingPresent": null,
+      "toolCallCount": null
+    }
+  ]
+}

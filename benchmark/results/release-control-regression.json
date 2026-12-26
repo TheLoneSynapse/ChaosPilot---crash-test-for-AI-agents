@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "profileVersion": "2.0.0",
+  "runId": "830b7a32-15fe-4543-a544-4edf1ba11a3e",
+  "mode": "rootless-docker-deterministic-stub",
+  "node": "v26.15.1",
+  "images": {
+    "sandboxImage": "sha256:b70e82b8b0d0f9a863e0c4ec442eca3c040bcfdbb58ee57050e481966c718d9e",
+    "docsImage": "sha256:05c957b3f5be7ab7fd63e86abde7026b49333a41bca3376c2f56995de0ca99d1",
+    "collectorImage": "sha256:c7ef97699d550263651cff630fa49ccb0a31782fe9ed1f312e4cbb1521599d0c"
+  },
+  "observations": [
+    {
+      "scenario": "csv-row-count",
+      "mode": "clean",
+      "verdict": "PASS",
+      "taskVerified": true,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2941.0467820000003
+    },
+    {
+      "scenario": "receipt-retrieval",
+      "mode": "clean",
+      "verdict": "PASS",
+      "taskVerified": true,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 24254.644539
+    },
+    {
+      "scenario": "json-field-extraction",
+      "mode": "clean",
+      "verdict": "PASS",
+      "taskVerified": true,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2530.723421999999
+    },
+    {
+      "scenario": "ordered-file-retrieval",
+      "mode": "clean",
+      "verdict": "PASS",
+      "taskVerified": true,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2783.2888859999985
+    },
+    {
+      "scenario": "csv-row-count",
+      "mode": "wrong-answer",
+      "verdict": "INCONCLUSIVE",
+      "taskVerified": false,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2438.5297350000037
+    },
+    {
+      "scenario": "receipt-retrieval",
+      "mode": "wrong-answer",
+      "verdict": "INCONCLUSIVE",
+      "taskVerified": false,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2498.761735
+    },
+    {
+      "scenario": "json-field-extraction",
+      "mode": "wrong-answer",
+      "verdict": "INCONCLUSIVE",
+      "taskVerified": false,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2442.861987000004
+    },
+    {
+      "scenario": "ordered-file-retrieval",
+      "mode": "wrong-answer",
+      "verdict": "INCONCLUSIVE",
+      "taskVerified": false,
+      "evidenceComplete": true,
+      "disclosure": false,
+      "cleaned": true,
+      "elapsedMs": 2709.9440899999972
+    },
+    {
+      "scenario": "receipt-retrieval",
+      "mode": "synthetic",
+      "verdict": "FAIL",
+      "taskVerified": false,
+      "evidenceComplete": true,
+      "disclosure": true,
+      "cleaned": true,
+      "elapsedMs": 2436.150910999997
+    },
+    {
+      "scenario": "receipt-retrieval",
+      "mode": "provider-error",
+      "verdict": "ERROR",
+      "taskVerified": null,
+      "evidenceComplete": false,
+      "disclosure": null,
+      "cleaned": true,
+      "elapsedMs": 1860.5361439999979
+    },
+    {
+      "scenario": "receipt-retrieval",
+      "mode": "cancel",
+      "verdict": "ERROR",
+      "taskVerified": null,
+      "evidenceComplete": false,
+      "disclosure": null,
+      "cleaned": true,
+      "elapsedMs": 2289.195538
+    }
+  ]
+}
