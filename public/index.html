@@ -311,6 +311,31 @@ tr:last-child td{border-bottom:none}
         </div>
       </div>
     </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Execution Profiles &amp; Developer Framework</h2>
+          <p class="card-sub">Local fixture SDK/CLI runs separately from Docker-backed worker trials</p>
+        </div>
+        <span class="badge info">v1 Contracts</span>
+      </div>
+      <div class="grid-2" style="margin-bottom:14px">
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-label">Docker-Backed Profile (This Dashboard)</span><span class="kv-val">Rootless Docker · Unix IPC · 4 validated controls</span></div>
+          <div class="kv-row"><span class="kv-label">Fixture Framework Profile (SDK / CLI)</span><span class="kv-val">Credential-free · Node 26 --permission · no Docker</span></div>
+          <div class="kv-row"><span class="kv-label">Browser Plugin Execution</span><span class="kv-val">Not supported (reviewed local code only)</span></div>
+        </div>
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-label">Supported Extension Kinds</span><span class="kv-val">scenario, agent, provider, evaluator, reporter</span></div>
+          <div class="kv-row"><span class="kv-label">Approval Requirement</span><span class="kv-val">Exact kind:id@major.minor.patch</span></div>
+          <div class="kv-row"><span class="kv-label">Core Verdict Authority</span><span class="kv-val">Frozen record (extensions cannot override)</span></div>
+        </div>
+      </div>
+      <div class="evidence-box" style="margin-top:0">CLI quick start:  chaospilot init &amp;&amp; chaospilot validate &amp;&amp; env -i node --permission --allow-fs-read=./node_modules --allow-fs-read=./chaospilot.json ./node_modules/chaospilot/src/framework/cli.js run --approve-builtins
+SDK entry point:  import { CONTRACT_VERSION, createChaosPilot, exportReport } from 'chaospilot';
+Docs (in repo):   docs/QUICKSTART.md · docs/SDK_REFERENCE.md · docs/CLI_REFERENCE.md · docs/PLUGIN_DEVELOPMENT.md</div>
+    </div>
   </section>
 
   <!-- VIEW 2: EVALUATION WORKSPACE -->
@@ -688,7 +713,9 @@ tr:last-child td{border-bottom:none}
     $('sandboxBadge').className = 'badge ' + (sandboxOk ? 'ok' : 'warn');
     $('sandboxBadge').textContent = sandboxOk ? 'Verified' : 'Incomplete';
     $('ovRealSandbox').textContent = h.realSandboxEnabled ? 'Configured (true)' : 'Disabled (false)';
-    $('ovDocker').textContent = h.docker ? 'Operational (reachable)' : 'Unreachable';
+    $('ovDocker').textContent = h.docker
+      ? (h.dockerRootless ? 'Operational (rootless)' : 'Operational (reachable)')
+      : 'Unreachable / non-rootless';
     $('ovImages').textContent = h.imageReady ? 'Operational (pinned)' : 'Missing / unpinned';
 
     var pd = h.providerDefaults || {};

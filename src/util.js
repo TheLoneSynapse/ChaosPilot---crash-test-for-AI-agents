@@ -15,7 +15,8 @@ export async function waitUntilReady(box, method, url, tries = 20, signal) {
   for (let i = 0; i < tries; i++) {
     signal?.throwIfAborted();
     const text = await box.exec(
-      `curl -s -m 2 -X ${method} ${body} -o /dev/null -w "%{http_code}" ${url}`
+      `curl -s -m 2 -X ${method} ${body} -o /dev/null -w "%{http_code}" ${url}`,
+      signal
     );
     last = String(text).split('\n')[0].trim();
     if (last === '200') return;

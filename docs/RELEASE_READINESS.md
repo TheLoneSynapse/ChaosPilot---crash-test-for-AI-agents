@@ -1,5 +1,7 @@
 # Release readiness: local experiment
 
+> Historical v0.2 snapshot. Apache-2.0 is now approved and present in the checkout. For the v0.3.0-experimental.1 candidate and current verification, see [the remediation report](../FINAL_REMEDIATION_REPORT.md). The inventory below is not the v0.3 fixture tarball manifest.
+
 **Proposed version: 0.2.0-experimental.1.** No package version or tag was changed. The working tree has passed the local checks below. It is **not approved for publication yet** (owner license approval and complete source delivery are pending), and is **not suitable for shared or public deployment**. The independent audit and earlier maturity scores are historical snapshots, not release certifications.
 
 ## Resolved findings

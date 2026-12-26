@@ -6,12 +6,19 @@ jobs:
   node:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['24', '26']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '24'
+          node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev
-      - run: for file in src/*.js; do node --check "$file" || exit 1; done
+      - run: for file in src/*.js src/framework/*.js scripts/*.mjs test/*.js examples/*.mjs; do node --check "$file" || exit 1; done
       - run: npm test
+      - if: matrix.node == '26'
+        run: |
+          node scripts/check-doc-links.mjs
+          node scripts/verify-packed-consumer.mjs

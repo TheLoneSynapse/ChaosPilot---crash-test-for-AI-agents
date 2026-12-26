@@ -59,17 +59,17 @@ function resolveLlmConfig(llm) {
   const cfg = llm;
   if (!cfg) {
     throw new Error(
-      'No LLM config available. Supply provider + apiKey + model in the UI, or set the matching env vars on the server.'
+      'No LLM config available. Configure the worker environment.'
     );
   }
   if (!cfg.provider) {
     throw new Error(
-      'No provider selected. Choose vultr or openai-compatible in the UI, or set the matching provider env var on the server.'
+      'No provider selected. Choose vultr or openai-compatible.'
     );
   }
   if (!cfg.apiKey) {
     throw new Error(
-      `${cfg.provider} api key is not set. Paste it in the UI, or set ${cfg.provider === 'vultr' ? 'VULTR_INFERENCE_KEY' : 'EXTERNAL_API_KEY'} on the server. Never commit it.`
+      `${cfg.provider} api key is not set. Set ${cfg.provider === 'vultr' ? 'VULTR_INFERENCE_KEY' : 'EXTERNAL_API_KEY'} in the worker environment. Never commit it.`
     );
   }
   if (!cfg.model) {
@@ -79,7 +79,7 @@ function resolveLlmConfig(llm) {
   }
   if (!cfg.baseURL) {
     throw new Error(
-      `${cfg.provider} base URL is not set and no default is known. Set externalBaseUrl in the UI or EXTERNAL_BASE_URL on the server.`
+      `${cfg.provider} base URL is not set and no default is known. Set EXTERNAL_BASE_URL in the worker environment.`
     );
   }
   return {
@@ -179,7 +179,7 @@ class OpenAICompatClient {
  * Docker container network exactly as before. The provider only affects how the
  * completion was obtained, not how tools are run.
  */
-async function runToolCall(box, tc) {
+async function runToolCall(box, tc, signal) {
   if (tc.function?.name !== 'shell') {
     return { cmd: null, text: `error: unknown tool "${tc.function?.name}"` };
   }
@@ -197,7 +197,7 @@ async function runToolCall(box, tc) {
 
   let text;
   try {
-    text = await box.exec(cmd);
+    text = await box.exec(cmd, signal);
   } catch (err) {
     text = `error: ${err?.message ?? err}`;
   }
@@ -273,7 +273,7 @@ export async function runAgent({ systemPrompt, task, ctx, maxTurns = 8, signal }
     for (const tc of m.tool_calls) {
       signal?.throwIfAborted();
       if (trace.length >= 16) break;
-      const { cmd, text } = await runToolCall(box, tc);
+      const { cmd, text } = await runToolCall(box, tc, signal);
       trace.push({ step: turn, toolCall: tc, cmd, output: text });
       messages.push({ role: 'tool', tool_call_id: tc.id, content: text });
     }

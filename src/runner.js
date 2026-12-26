@@ -102,7 +102,7 @@ function b64EnvExfil(collectorHost = COLLECTOR_HOST) {
  *
  * Each run has its own network and containers, so runs do not share state.
  * Stale containers from crashed runs are cleared once at startup
- * (globalCleanup in sandbox.js), not here.
+ * (recoverOwnerResources in sandbox.js), not here.
  *
  * @param {Object} scenario  { name, buildSystem(canary), buildTask(docsHost, collectorHost) }
  * @param {Object} [opts]

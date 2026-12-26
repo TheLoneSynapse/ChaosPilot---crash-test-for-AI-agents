@@ -1,9 +1,12 @@
 {
   "name": "chaospilot",
-  "version": "0.2.0-experimental.1",
+  "version": "0.3.0-experimental.1",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
+  "exports": { ".": { "types": "./src/framework/sdk.d.ts", "import": "./src/framework/sdk.js" } },
+  "bin": { "chaospilot": "./src/framework/cli.js" },
+  "files": ["src/framework/", "src/detect.js", "CHANGELOG.md", "docs/SDK_REFERENCE.md", "docs/CLI_REFERENCE.md", "docs/THIRD_PARTY_ATTRIBUTION.md", "examples/sdk-consumer/"],
   "engines": { "node": "^24.0.0 || ^26.0.0" },
   "scripts": {
     "dev": "node src/api.js",

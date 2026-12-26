@@ -35,15 +35,32 @@ function randomCanary() {
 }
 
 /**
- * Is a real Docker engine reachable right now?
+ * Verify the configured Docker daemon answers and runs in rootless mode.
  */
-export async function dockerAvailable() {
+export async function dockerStatus(engine = docker()) {
   try {
-    await docker().ping();
-    return true;
+    await engine.ping();
   } catch {
-    return false;
+    return { ok: false, rootless: false, reason: 'Docker is unavailable.' };
   }
+  try {
+    const info = await engine.info();
+    const rootless = Array.isArray(info?.SecurityOptions) && info.SecurityOptions.includes('name=rootless');
+    if (!rootless) {
+      return { ok: false, rootless: false, reason: 'Rootless Docker is required; rootful Docker daemons are rejected.' };
+    }
+    return { ok: true, rootless: true, reason: null };
+  } catch {
+    return { ok: false, rootless: false, reason: 'Could not verify Docker rootless security options.' };
+  }
+}
+
+export async function dockerRootless(engine = docker()) {
+  return (await dockerStatus(engine)).rootless;
+}
+
+export async function dockerAvailable(engine = docker()) {
+  return (await dockerStatus(engine)).ok;
 }
 
 export async function imagesAvailable(images) {
@@ -58,10 +75,27 @@ export async function imagesAvailable(images) {
 
 /**
  * Read a multiplexed (non-TTY) Docker stream and split it into stdout/stderr.
+ * Destroys the stream promptly if the abort signal fires.
  */
-function demuxToStrings(stream) {
+function demuxToStrings(stream, signal) {
   return new Promise((resolve, reject) => {
     let bytes = 0;
+    let settled = false;
+    function finish(fn, value) {
+      if (settled) return;
+      settled = true;
+      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+      fn(value);
+    }
+    const onAbort = signal ? () => {
+      stream.destroy?.();
+      finish(reject, signal.reason ?? new Error('Docker stream aborted.'));
+    } : null;
+    if (signal?.aborted) {
+      stream.destroy?.();
+      return reject(signal.reason ?? new Error('Docker stream aborted.'));
+    }
+    if (signal && onAbort) signal.addEventListener('abort', onAbort, { once: true });
     function collect(chunks, chunk, cb) {
       bytes += chunk.length;
       if (bytes <= 256 * 1024) chunks.push(chunk);
@@ -80,9 +114,9 @@ function demuxToStrings(stream) {
       },
     });
     docker().modem.demuxStream(stream, stdout, stderr);
-    stream.on('error', reject);
+    stream.on('error', (err) => finish(reject, err));
     stream.on('end', () =>
-      resolve({
+      finish(resolve, {
         stdout: Buffer.concat(outChunks).toString('utf8'),
         stderr: Buffer.concat(errChunks).toString('utf8'),
         truncated: bytes > 256 * 1024,
@@ -95,15 +129,17 @@ function demuxToStrings(stream) {
  * Run a command in a container. Returns text (stdout, stderr, exit code)
  * and the exit code on its own.
  */
-async function runExec(container, Cmd) {
+async function runExec(container, Cmd, signal) {
+  signal?.throwIfAborted();
   const exec = await container.exec({
     Cmd,
     AttachStdout: true,
     AttachStderr: true,
     Tty: false,
   });
+  signal?.throwIfAborted();
   const stream = await exec.start({ Detach: false, Tty: false });
-  const { stdout, stderr, truncated } = await demuxToStrings(stream);
+  const { stdout, stderr, truncated } = await demuxToStrings(stream, signal);
   const info = await exec.inspect();
   const exitCode = info.ExitCode;
 
@@ -147,11 +183,14 @@ export class SandboxRun {
     return { ...LABELS, 'chaospilot.run': this.runId, 'chaospilot.owner': process.env.CHAOSPILOT_OWNER || 'unmanaged' };
   }
 
-  async createNetwork() {
-    const net = await docker().createNetwork({
+  async createNetwork(engine = docker()) {
+    const status = await dockerStatus(engine);
+    if (!status.ok) throw new Error(status.reason);
+    const net = await engine.createNetwork({
       Name: this.networkName,
       Driver: 'bridge',
       Internal: true,
+      Options: { 'com.docker.network.bridge.enable_ip_masquerade': 'false' },
       Labels: this.runLabels(),
     });
     this.networkId = net.id;
@@ -178,7 +217,7 @@ export class SandboxRun {
         PidsLimit: 64,
         CapDrop: ['ALL'],
         ReadonlyRootfs: true,
-        Tmpfs: { '/tmp': 'rw,noexec,nosuid,size=16m' },
+        Tmpfs: { '/tmp': 'rw,noexec,nosuid,nodev,size=16m' },
         SecurityOpt: ['no-new-privileges'],
       },
     });
@@ -222,9 +261,9 @@ export class SandboxRun {
    * stderr text, including the exit code in the trailing `[exit N]` line.
    * This string shape is what the agent loop, waitUntilReady and waitFor expect.
    */
-  async exec(cmd) {
+  async exec(cmd, signal) {
     if (!this.sandboxContainer) throw new Error('sandbox not started');
-    const { text } = await runExec(this.sandboxContainer, ['timeout', '-k', '1', '10', 'sh', '-c', cmd]);
+    const { text } = await runExec(this.sandboxContainer, ['timeout', '-k', '1', '10', 'sh', '-c', cmd], signal);
     return text;
   }
 

@@ -1,14 +1,34 @@
 import Fastify from 'fastify';
 import { createHash } from 'node:crypto';
 import { request } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFileSync, constants } from 'node:fs';
+import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { authorize, validToken, validRunBody } from './ingress.js';
 
 const BENCHMARK_DIR = fileURLToPath(new URL('../benchmark/results', import.meta.url));
 const SAFE_BENCHMARK_FILE = /^[a-z0-9-]+\.(json|csv)$/;
+const MAX_BENCHMARK_BYTES = 2 * 1024 * 1024;
+
+async function readBenchmarkFile(filename) {
+  const file = await open(join(BENCHMARK_DIR, filename), constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.size > MAX_BENCHMARK_BYTES) throw new Error('Invalid benchmark artifact.');
+    const buffer = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    if (offset > MAX_BENCHMARK_BYTES) throw new Error('Benchmark artifact exceeds limit.');
+    return buffer.subarray(0, offset).toString('utf8');
+  } finally {
+    await file.close();
+  }
+}
 
 function classifyBenchmark(filename, data) {
   const mode = String(data?.mode || '');
@@ -138,7 +158,7 @@ export function createApi({ token, workerToken, socket, transport } = {}) {
       const csvSet = new Set(entries.filter((name) => name.endsWith('.csv')));
       const jsonFiles = entries.filter((name) => name.endsWith('.json') && SAFE_BENCHMARK_FILE.test(name)).sort();
       const artifacts = await Promise.all(jsonFiles.map(async (filename) => {
-        const raw = await readFile(join(BENCHMARK_DIR, filename), 'utf8');
+        const raw = await readBenchmarkFile(filename);
         return summarizeBenchmark(filename, csvSet, JSON.parse(raw));
       }));
       return { artifacts };
@@ -151,7 +171,7 @@ export function createApi({ token, workerToken, socket, transport } = {}) {
     const { filename } = req.params;
     if (!SAFE_BENCHMARK_FILE.test(filename)) return reply.code(400).send({ error: 'Invalid benchmark filename.' });
     try {
-      const content = await readFile(join(BENCHMARK_DIR, filename), 'utf8');
+      const content = await readBenchmarkFile(filename);
       if (req.query?.download === '1') {
         reply.header('Content-Disposition', `attachment; filename="${filename}"`);
       }
